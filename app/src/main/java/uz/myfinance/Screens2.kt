@@ -305,7 +305,7 @@ fun RemindersScreen(vm: AppVm, back: () -> Unit) {
 }
 
 @Composable
-fun SettingsScreen(vm: AppVm, back: () -> Unit) {
+fun SettingsScreen(vm: AppVm, go: (String) -> Unit, back: () -> Unit) {
     val mode by vm.theme.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -337,6 +337,13 @@ fun SettingsScreen(vm: AppVm, back: () -> Unit) {
                     }
                 }
             }
+            AppCard(onClick = { go("cats") }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Kategoriyalar", Modifier.weight(1f), fontWeight = FontWeight.ExtraBold)
+                    Icon(Icons.Rounded.Edit, null, tint = c.onSurfaceVariant)
+                }
+                Text("Qo'shish, nomini o'zgartirish, o'chirish", fontSize = 13.sp, color = c.onSurfaceVariant)
+            }
             AppCard {
                 Text("Ma'lumotlar", fontWeight = FontWeight.ExtraBold)
                 Text("Barcha ma'lumotlar faqat shu telefonda saqlanadi.", fontSize = 13.sp, color = c.onSurfaceVariant)
@@ -364,11 +371,95 @@ fun SettingsScreen(vm: AppVm, back: () -> Unit) {
                             val s = ctx.contentResolver.openInputStream(p)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: throw IllegalStateException()
                             vm.importJson(s)
                             Toast.makeText(ctx, "Ma'lumotlar tiklandi", Toast.LENGTH_LONG).show()
+                        } catch (e: IllegalArgumentException) {
+                            Toast.makeText(ctx, "Tiklanmadi: " + (e.message ?: "fayl noto'g'ri"), Toast.LENGTH_LONG).show()
                         } catch (e: Exception) { Toast.makeText(ctx, "Xatolik: fayl noto'g'ri yoki buzilgan", Toast.LENGTH_LONG).show() }
                     }
                 }) { Text("Tiklash", color = c.error) }
             },
             dismissButton = { TextButton(onClick = { pending = null }) { Text("Bekor qilish") } }
+        )
+    }
+}
+
+@Composable
+fun CategoriesScreen(vm: AppVm, back: () -> Unit) {
+    val cats by vm.cats.collectAsStateWithLifecycle()
+    val txns by vm.txns.collectAsStateWithLifecycle()
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    var rename by remember { mutableStateOf<Category?>(null) }
+    var delete by remember { mutableStateOf<Category?>(null) }
+    var addType by remember { mutableIntStateOf(-1) }
+    val used = (txns ?: emptyList()).groupBy { it.categoryId }.mapValues { e -> e.value.size }
+    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        SubTop("Kategoriyalar", back)
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(20.dp, 4.dp, 20.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "Daromad kategoriyalari", 1 to "Xarajat kategoriyalari").forEach { (type, label) ->
+                item(key = "h$type") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(label, Modifier.weight(1f), fontWeight = FontWeight.ExtraBold)
+                        TextButton(onClick = { addType = type }) { Text("+ Yangi") }
+                    }
+                }
+                items(cats.filter { it.type == type }, key = { it.id }) { cat ->
+                    AppCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(cat.name, fontWeight = FontWeight.Bold)
+                                Text((used[cat.id] ?: 0).toString() + " ta operatsiya", fontSize = 12.sp, color = c.onSurfaceVariant)
+                            }
+                            IconButton(onClick = { rename = cat }) { Icon(Icons.Rounded.Edit, "Nomini o'zgartirish") }
+                            IconButton(onClick = { delete = cat }) { Icon(Icons.Rounded.Delete, "O'chirish", tint = c.error) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    val r = rename
+    if (r != null) {
+        var v by remember(r.id) { mutableStateOf(r.name) }
+        AlertDialog(
+            onDismissRequest = { rename = null },
+            title = { Text("Nomini o'zgartirish") },
+            text = { OutlinedTextField(v, { v = it }, singleLine = true, label = { Text("Nomi") }) },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (vm.renameCategory(r, v)) rename = null
+                    else Toast.makeText(ctx, "Nom bo'sh yoki bunday kategoriya mavjud", Toast.LENGTH_SHORT).show()
+                }) { Text("Saqlash") }
+            },
+            dismissButton = { TextButton(onClick = { rename = null }) { Text("Bekor qilish") } }
+        )
+    }
+    val d = delete
+    if (d != null) {
+        val n = used[d.id] ?: 0
+        AlertDialog(
+            onDismissRequest = { delete = null },
+            title = { Text("Kategoriya o'chirilsinmi?") },
+            text = {
+                Text(
+                    if (n > 0) d.name + " kategoriyasi " + n + " ta operatsiyada ishlatilgan, shuning uchun o'chirib bo'lmaydi. Avval operatsiyalarni boshqa kategoriyaga o'tkazing."
+                    else d.name + " kategoriyasi o'chiriladi."
+                )
+            },
+            confirmButton = {
+                if (n > 0) TextButton(onClick = { delete = null }) { Text("Tushunarli") }
+                else TextButton(onClick = { vm.deleteCategory(d); delete = null }) { Text("O'chirish", color = c.error) }
+            },
+            dismissButton = { if (n == 0) TextButton(onClick = { delete = null }) { Text("Bekor qilish") } }
+        )
+    }
+    if (addType != -1) {
+        var nm by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { addType = -1 },
+            title = { Text("Yangi kategoriya") },
+            text = { OutlinedTextField(nm, { nm = it }, singleLine = true, label = { Text("Nomi") }) },
+            confirmButton = { TextButton(onClick = { if (nm.isNotBlank()) { vm.addCategory(nm, addType) { }; addType = -1 } }) { Text("Qo'shish") } },
+            dismissButton = { TextButton(onClick = { addType = -1 }) { Text("Bekor qilish") } }
         )
     }
 }

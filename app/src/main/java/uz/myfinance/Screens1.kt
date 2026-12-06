@@ -182,22 +182,46 @@ fun HistoryScreen(vm: AppVm, go: (String) -> Unit) {
     TxnDialogs(vm, cm, sel, { sel = it }, go)
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AddScreen(vm: AppVm, startType: Int, editId: Long?, back: () -> Unit) {
+    val txns by vm.txns.collectAsStateWithLifecycle()
+    val t = txns
+    if (editId == null) {
+        AddForm(vm, startType, null, back)
+    } else if (t == null) {
+        Column(Modifier.fillMaxSize().statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SubTop("Yuklanmoqda", back)
+            Box(Modifier.padding(horizontal = 20.dp)) { Skel(120.dp) }
+        }
+    } else {
+        val e = t.firstOrNull { it.id == editId }
+        if (e == null) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                SubTop("Topilmadi", back)
+                Empty("Operatsiya topilmadi", "U o'chirilgan bo'lishi mumkin")
+            }
+        } else {
+            key(e.id) { AddForm(vm, startType, e, back) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AddForm(vm: AppVm, startType: Int, editing: Txn?, back: () -> Unit) {
     val ctx = LocalContext.current
     val c = MaterialTheme.colorScheme
     val txns by vm.txns.collectAsStateWithLifecycle()
     val cats by vm.cats.collectAsStateWithLifecycle()
     val budget by vm.budget.collectAsStateWithLifecycle()
-    val editing = remember { txns?.firstOrNull { it.id == editId } }
-    var type by remember { mutableIntStateOf(editing?.type ?: startType) }
-    var amount by remember { mutableStateOf(editing?.amount?.toString() ?: "") }
-    var catId by remember { mutableLongStateOf(editing?.categoryId ?: -1L) }
-    var title by remember { mutableStateOf(editing?.title ?: "") }
-    var note by remember { mutableStateOf(editing?.note ?: "") }
-    var date by remember { mutableStateOf(editing?.dateDay?.toDate() ?: LocalDate.now()) }
-    var err by remember { mutableStateOf<String?>(null) }
+    var type by rememberSaveable { mutableIntStateOf(editing?.type ?: startType) }
+    var amount by rememberSaveable { mutableStateOf(editing?.amount?.toString() ?: "") }
+    var catId by rememberSaveable { mutableLongStateOf(editing?.categoryId ?: -1L) }
+    var title by rememberSaveable { mutableStateOf(editing?.title ?: "") }
+    var note by rememberSaveable { mutableStateOf(editing?.note ?: "") }
+    var dateDay by rememberSaveable { mutableLongStateOf(editing?.dateDay ?: LocalDate.now().toEpochDay()) }
+    val date = dateDay.toDate()
+    var err by rememberSaveable { mutableStateOf<String?>(null) }
     var newCat by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState())) {
@@ -229,7 +253,7 @@ fun AddScreen(vm: AppVm, startType: Int, editId: Long?, back: () -> Unit) {
                 label = { Text(if (type == 0) "Daromad manbasi" else "Nima uchun sarflandi") })
             OutlinedTextField(note, { note = it }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), label = { Text("Izoh (ixtiyoriy)") })
             OutlinedButton(
-                onClick = { DatePickerDialog(ctx, { _, y, m, d -> date = LocalDate.of(y, m + 1, d) }, date.year, date.monthValue - 1, date.dayOfMonth).show() },
+                onClick = { DatePickerDialog(ctx, { _, y, m, d -> dateDay = LocalDate.of(y, m + 1, d).toEpochDay() }, date.year, date.monthValue - 1, date.dayOfMonth).show() },
                 Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)
             ) { Icon(Icons.Rounded.CalendarMonth, null); Text("  " + date.uz()) }
             if (err != null) Text(err!!, color = c.error, fontWeight = FontWeight.Bold)

@@ -47,6 +47,7 @@ abstract class AppDao {
     @Insert abstract suspend fun insertCat(c: Category): Long
     @Update abstract suspend fun updateCat(c: Category)
     @Insert abstract suspend fun insertCats(l: List<Category>)
+    @Delete abstract suspend fun deleteCat(c: Category)
     @Insert abstract suspend fun insertRem(r: Reminder): Long
     @Update abstract suspend fun updateRem(r: Reminder)
     @Delete abstract suspend fun deleteRem(r: Reminder)
@@ -68,7 +69,7 @@ abstract class AppDao {
     }
 }
 
-@Database(entities = [Category::class, Txn::class, Reminder::class], version = 1, exportSchema = false)
+@Database(entities = [Category::class, Txn::class, Reminder::class], version = 1, exportSchema = true)
 abstract class AppDb : RoomDatabase() {
     abstract fun dao(): AppDao
 

@@ -34,7 +34,24 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun updateTxn(t: Txn) { viewModelScope.launch { dao.update(t) } }
     fun deleteTxn(t: Txn) { viewModelScope.launch { dao.delete(t) } }
     fun addCategory(name: String, type: Int, done: (Long) -> Unit) {
-        viewModelScope.launch { done(dao.insertCat(Category(name = name.trim(), type = type))) }
+        val n = name.trim()
+        if (n.isEmpty()) return
+        val ex = cats.value.firstOrNull { it.type == type && it.name.equals(n, true) }
+        if (ex != null) { done(ex.id); return }
+        viewModelScope.launch { done(dao.insertCat(Category(name = n, type = type))) }
+    }
+    /** false: nom bo'sh yoki shu turda allaqachon bor. */
+    fun renameCategory(c: Category, name: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty() || cats.value.any { it.id != c.id && it.type == c.type && it.name.equals(n, true) }) return false
+        viewModelScope.launch { dao.updateCat(c.copy(name = n)) }
+        return true
+    }
+    /** false: kategoriya operatsiyalarda ishlatilgan, o'chirib bo'lmaydi. */
+    fun deleteCategory(c: Category): Boolean {
+        if ((txns.value ?: emptyList()).any { it.categoryId == c.id }) return false
+        viewModelScope.launch { dao.deleteCat(c) }
+        return true
     }
     fun setLimit(c: Category, v: Long) { viewModelScope.launch { dao.updateCat(c.copy(limitAmount = v)) } }
     fun setBudget(v: Long) { budget.value = v; prefs.edit().putLong("budget", v).apply() }
@@ -69,6 +86,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             }
         }
         val rs = (0 until ra.length()).map { i -> ra.getJSONObject(i).let { Reminder(it.getLong("id"), it.getString("title"), it.getLong("amount"), it.getLong("dueDay"), it.optBoolean("done", false)) } }
+        BackupRules.validate(o.optInt("version", 1), cs, ts, rs)?.let { throw IllegalArgumentException(it) }
         dao.restore(cs, ts, rs)
         setBudget(o.optLong("budget", 0))
         prefs.edit().putBoolean("seeded", true).apply()
@@ -76,12 +94,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     suspend fun exportCsv(): String {
         val cm = dao.allCats().associateBy { it.id }
-        fun q(s: String) = "\"" + s.replace("\"", "\"\"") + "\""
         val sb = StringBuilder("\uFEFFSana,Turi,Kategoriya,Nima uchun,Summa (UZS),Izoh\n")
         dao.allTxns().sortedBy { it.dateDay }.forEach {
             sb.append(it.dateDay.toDate()).append(',').append(if (it.type == 0) "Daromad" else "Xarajat").append(',')
-                .append(q(cm[it.categoryId]?.name ?: "")).append(',').append(q(it.title)).append(',')
-                .append(it.amount).append(',').append(q(it.note)).append('\n')
+                .append(csvCell(cm[it.categoryId]?.name ?: "")).append(',').append(csvCell(it.title)).append(',')
+                .append(it.amount).append(',').append(csvCell(it.note)).append('\n')
         }
         return sb.toString()
     }

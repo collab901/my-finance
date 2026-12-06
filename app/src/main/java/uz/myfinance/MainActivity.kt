@@ -2,12 +2,14 @@ package uz.myfinance
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,6 +38,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: AppVm = viewModel()
             val mode by vm.theme.collectAsStateWithLifecycle()
+            val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
+            DisposableEffect(dark) {
+                val transparent = android.graphics.Color.TRANSPARENT
+                val style = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                onDispose { }
+            }
             MyFinanceTheme(mode) { Root(vm) }
         }
     }
@@ -43,8 +52,10 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Root(vm: AppVm) {
-    var splash by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) { delay(1400); splash = false }
+    val txns by vm.txns.collectAsStateWithLifecycle()
+    var minDone by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(700); minDone = true }
+    val splash = txns == null || !minDone
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Nav(vm)
         AnimatedVisibility(splash, exit = fadeOut(tween(400))) { Splash() }
@@ -70,10 +81,12 @@ fun Splash() {
 
 @Composable
 fun Nav(vm: AppVm) {
-    var stack by remember { mutableStateOf(listOf<String>()) }
+    // Navigatsiya steki matn sifatida saqlanadi: ekran burilganda yoki jarayon qayta yaratilganda yo'qolmaydi.
+    var stackStr by rememberSaveable { mutableStateOf("") }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val go: (String) -> Unit = { stack = stack + it }
-    val back: () -> Unit = { stack = stack.dropLast(1) }
+    val stack = if (stackStr.isEmpty()) emptyList() else stackStr.split("|")
+    val go: (String) -> Unit = { stackStr = if (stackStr.isEmpty()) it else "$stackStr|$it" }
+    val back: () -> Unit = { stackStr = stack.dropLast(1).joinToString("|") }
     BackHandler(stack.isNotEmpty()) { back() }
     AnimatedContent(
         targetState = stack.lastOrNull(),
@@ -83,12 +96,16 @@ fun Nav(vm: AppVm) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
             when {
                 r == null -> Home(vm, tab, { tab = it }, go)
-                r.startsWith("add:") -> AddScreen(vm, r.removePrefix("add:").toInt(), null, back)
-                r.startsWith("edit:") -> AddScreen(vm, 0, r.removePrefix("edit:").toLong(), back)
+                r.startsWith("add:") -> AddScreen(vm, r.removePrefix("add:").toIntOrNull() ?: 1, null, back)
+                r.startsWith("edit:") -> AddScreen(vm, 0, r.removePrefix("edit:").toLongOrNull() ?: -1L, back)
                 r == "budget" -> BudgetScreen(vm, back)
                 r == "rem" -> RemindersScreen(vm, back)
-                r == "set" -> SettingsScreen(vm, back)
-                r.startsWith("month:") -> MonthScreen(vm, YearMonth.parse(r.removePrefix("month:")), go, back)
+                r == "set" -> SettingsScreen(vm, go, back)
+                r == "cats" -> CategoriesScreen(vm, back)
+                r.startsWith("month:") -> {
+                    val ym = runCatching { YearMonth.parse(r.removePrefix("month:")) }.getOrNull()
+                    if (ym != null) MonthScreen(vm, ym, go, back)
+                }
             }
         }
     }

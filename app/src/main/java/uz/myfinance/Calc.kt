@@ -37,3 +37,9 @@ fun limitAlerts(t: List<Txn>, cats: List<Category>): List<Triple<Category, Long,
         if (s * 100 >= c.limitAmount * 80) Triple(c, s, (s * 100 / c.limitAmount).toInt()) else null
     }
 }
+
+/** CSV katagi: formula in'ektsiyasidan himoya (=, +, -, @ bilan boshlansa oldiga ' qo'yiladi). */
+fun csvCell(s: String): String {
+    val safe = if (s.isNotEmpty() && s[0] in "=+-@\t\r") "'$s" else s
+    return "\"" + safe.replace("\"", "\"\"") + "\""
+}
