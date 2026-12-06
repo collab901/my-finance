@@ -24,6 +24,7 @@ jobs:
           name: unit-test-report
           path: app/build/reports/tests/testDebugUnitTest
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
