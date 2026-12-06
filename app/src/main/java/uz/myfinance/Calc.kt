@@ -5,6 +5,7 @@ import java.time.YearMonth
 import java.util.Locale
 import kotlin.math.abs
 
+val UZ_MONTHS_SHORT = listOf("Yan", "Fev", "Mar", "Apr", "May", "Iyn", "Iyl", "Avg", "Sen", "Okt", "Noy", "Dek")
 val UZ_MONTHS = listOf("Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr")
 
 fun Long.uzs(): String = String.format(Locale.US, "%,d", this).replace(',', ' ')
@@ -24,7 +25,7 @@ fun monthSeries(t: List<Txn>, n: Int): List<Triple<String, Long, Long>> {
     return (n - 1 downTo 0).map { i ->
         val ym = now.minusMonths(i.toLong())
         val s = (by[ym] ?: emptyList()).totals()
-        Triple(UZ_MONTHS[ym.monthValue - 1].take(3), s.inc, s.exp)
+        Triple(UZ_MONTHS_SHORT[ym.monthValue - 1], s.inc, s.exp)
     }
 }
 

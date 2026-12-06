@@ -24,10 +24,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.widget.Toast
 import kotlinx.coroutines.delay
 import java.time.YearMonth
 
@@ -52,6 +54,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun Root(vm: AppVm) {
+    val ctx = LocalContext.current
+    LaunchedEffect(vm) { vm.errors.collect { Toast.makeText(ctx, it, Toast.LENGTH_LONG).show() } }
     val txns by vm.txns.collectAsStateWithLifecycle()
     var minDone by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { delay(700); minDone = true }

@@ -1,14 +1,39 @@
 # MyFinance — rivojlanish holati
 
-## 1-bosqich (tugadi, CI'da tekshirilishi kerak)
-O'zgargan: AndroidManifest.xml, app/build.gradle.kts, Data.kt (exportSchema, deleteCat), Calc.kt (csvCell), Backup.kt (yangi),
-AppVm.kt (kategoriya boshqaruvi, zaxira tekshiruvi, CSV), Screens1.kt (AddScreen/AddForm), Screens2.kt (Sozlamalar, Kategoriyalar),
-MainActivity.kt (saqlanadigan navigatsiya, status bar, splash), CI (test + build joblari), Gradle wrapper, unit testlar.
+## Audit (Phase 0): bajarildi
+To'liq audit yozuvi suhbatda taqdim etilgan. Asosiy topilmalar: tiklash (restore) hamma ma'lumotni o'chiradi,
+pul modeli faqat UZS (valyuta yo'q), butunlik xotirada tekshiriladi (FK yo'q), ma'lumotlar shifrlanmagan,
+CI testsiz APK yasaydi, DB xatolari ilovani qulatadi.
 
-Baza o'zgarishi: yo'q (versiya 1, mavjud ma'lumotlar xavfsiz). Tashqi kalitlar 2-bosqichdagi v1->v2 migratsiyasiga ko'chirildi.
+## Bu iteratsiyada bajarilgan (kompilyatsiya VA testlar TASDIQLANMAGAN)
+Muhit: Android SDK va Maven yo'q, shuning uchun gradle build/test ishga tushirilmadi.
+- Calc.kt / Screens1.kt: qisqa oy nomlari (UZ_MONTHS_SHORT) — Iyun/Iyul endi farqlanadi.
+- Screens1.kt: "Umumiy balans" -> "Jami sof natija" (bu barcha vaqt uchun sof natija, hisob balansi emas);
+  "Yaqin 7 kunda" endi muddati o'tganlarni sanamaydi.
+- AppVm.kt: DB yozuvlari safe() orqali; xatolar errors oqimiga chiqadi (MainActivity toast ko'rsatadi).
+- AppVm.kt: standart kategoriyalar faqat jadval bo'sh bo'lsa yaratiladi (dublikat oldini olish).
+- AppVm.kt / Backup.kt: tiklashdan oldin joriy ma'lumotning zaxira nusxasi filesDir/pre-restore-*.json
+  ga yoziladi (oxirgi 3 ta saqlanadi). Yozilmasa tiklash to'xtaydi.
+- Backup.kt / Screens2.kt: import fayli 20 MB bilan cheklangan (readLimited).
+- .github/workflows/main.yml: build job test job'iga bog'liq (needs: test).
+- .gitignore: keystore/secrets naqshlari qo'shildi.
+- CalcTest.kt: qisqa oy nomlari noyob ekanini tekshiruvchi test qo'shildi.
 
-## Navbatda
-2-bosqich: DB v2 (hisoblar, o'tkazmalar, valyuta, FK, indekslar) + migratsiya + moliyaviy yadro (Undo, dublikat, bo'lib to'lash, qaytarish).
+## Hali bajarilmagan (keyingi bosqichlar)
+- Step B: DB v2 (valyuta, minor units, FK, unique indekslar) + v1 sxemasini commit qilish + migratsiya testi.
+- Phase 1: repository/domain qatlami, ViewModel StateFlow, agregatlarni testlanadigan funksiyalarga ko'chirish.
+- Phase 2–3: undo, dublikat, split, refund; hisoblar va o'tkazmalar.
+- Phase 4–6: byudjetlar (haftalik/rollover), qarzlar, jamg'armalar, takrorlanuvchi operatsiyalar, WorkManager eslatmalar.
+- Phase 7–8: analitika diapazonlari, dashboard vidjetlari.
+- Phase 9: UI polish, accessibility (contentDescription), dark/light tekshiruvi.
+- Phase 10–11: PIN/biometriya, Keystore, shifrlangan zaxira, FLAG_SECURE.
+- Phase 12: til sozlamasi (strings.xml), valyuta sozlamasi, qo'lda kurs kiritish.
+- Phase 14–15: Room/migratsiya/Compose testlari, release build, lint, targetSdk yangilash.
+
 ## Ma'lum muammolar
-- Dashboard/Statistika hisob-kitoblari hali composable ichida (7-8 bosqichda ViewModel'ga ko'chadi).
+- Yuqoridagi o'zgarishlar kompilyatsiyadan o'tishi tekshirilmagan — birinchi navbatda CI "Build APK" ni ishga tushiring.
 - Telefonda qo'lda sinov o'tkazilmagan.
+- Pre-restore zaxira ilova ichida saqlanadi; foydalanuvchiga ko'rinmaydi. Nusxa olish uchun JSON eksportdan foydalaning.
+
+## Keyingi qadam
+CI natijasini tekshirish, so'ngra Step B (DB v2 + migratsiya testi).

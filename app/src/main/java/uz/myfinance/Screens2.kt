@@ -368,7 +368,7 @@ fun SettingsScreen(vm: AppVm, go: (String) -> Unit, back: () -> Unit) {
                     pending = null
                     scope.launch {
                         try {
-                            val s = ctx.contentResolver.openInputStream(p)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: throw IllegalStateException()
+                            val s = ctx.contentResolver.openInputStream(p)?.use { it.readLimited(MAX_IMPORT_BYTES).toString(Charsets.UTF_8) } ?: throw IllegalStateException()
                             vm.importJson(s)
                             Toast.makeText(ctx, "Ma'lumotlar tiklandi", Toast.LENGTH_LONG).show()
                         } catch (e: IllegalArgumentException) {

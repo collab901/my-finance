@@ -8,10 +8,20 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 
 class AppVm(app: Application) : AndroidViewModel(app) {
     private val dao = AppDb.get(app).dao()
     private val prefs = app.getSharedPreferences("myfinance", Context.MODE_PRIVATE)
+
+    /** Ma'lumotlar bazasi xatolari UI'ga shu oqim orqali yetkaziladi (ilova qulamaydi). */
+    val errors = MutableSharedFlow<String>(extraBufferCapacity = 8)
+
+    private fun safe(block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try { block() } catch (e: Exception) { errors.tryEmit("Ma'lumotlar bazasi xatoligi") }
+        }
+    }
 
     val txns: StateFlow<List<Txn>?> = dao.txns().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val cats: StateFlow<List<Category>> = dao.cats().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
@@ -20,8 +30,8 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     val budget = MutableStateFlow(prefs.getLong("budget", 0L))
 
     init {
-        viewModelScope.launch {
-            if (!prefs.getBoolean("seeded", false)) {
+        safe {
+            if (!prefs.getBoolean("seeded", false) && dao.allCats().isEmpty()) {
                 val inc = listOf("Maosh", "Biznes", "Frilans", "Sovg'a", "Boshqa").map { Category(name = it, type = 0) }
                 val exp = listOf("Oziq-ovqat", "Transport", "Kommunal", "Uy-joy", "Salomatlik", "Ta'lim", "Ko'ngilochar", "Kiyim", "Boshqa").map { Category(name = it, type = 1) }
                 dao.insertCats(inc + exp)
@@ -30,35 +40,35 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addTxn(t: Txn) { viewModelScope.launch { dao.insert(t) } }
-    fun updateTxn(t: Txn) { viewModelScope.launch { dao.update(t) } }
-    fun deleteTxn(t: Txn) { viewModelScope.launch { dao.delete(t) } }
+    fun addTxn(t: Txn) { safe { dao.insert(t) } }
+    fun updateTxn(t: Txn) { safe { dao.update(t) } }
+    fun deleteTxn(t: Txn) { safe { dao.delete(t) } }
     fun addCategory(name: String, type: Int, done: (Long) -> Unit) {
         val n = name.trim()
         if (n.isEmpty()) return
         val ex = cats.value.firstOrNull { it.type == type && it.name.equals(n, true) }
         if (ex != null) { done(ex.id); return }
-        viewModelScope.launch { done(dao.insertCat(Category(name = n, type = type))) }
+        safe { done(dao.insertCat(Category(name = n, type = type))) }
     }
     /** false: nom bo'sh yoki shu turda allaqachon bor. */
     fun renameCategory(c: Category, name: String): Boolean {
         val n = name.trim()
         if (n.isEmpty() || cats.value.any { it.id != c.id && it.type == c.type && it.name.equals(n, true) }) return false
-        viewModelScope.launch { dao.updateCat(c.copy(name = n)) }
+        safe { dao.updateCat(c.copy(name = n)) }
         return true
     }
     /** false: kategoriya operatsiyalarda ishlatilgan, o'chirib bo'lmaydi. */
     fun deleteCategory(c: Category): Boolean {
         if ((txns.value ?: emptyList()).any { it.categoryId == c.id }) return false
-        viewModelScope.launch { dao.deleteCat(c) }
+        safe { dao.deleteCat(c) }
         return true
     }
-    fun setLimit(c: Category, v: Long) { viewModelScope.launch { dao.updateCat(c.copy(limitAmount = v)) } }
+    fun setLimit(c: Category, v: Long) { safe { dao.updateCat(c.copy(limitAmount = v)) } }
     fun setBudget(v: Long) { budget.value = v; prefs.edit().putLong("budget", v).apply() }
     fun setTheme(m: Int) { theme.value = m; prefs.edit().putInt("theme", m).apply() }
-    fun addReminder(r: Reminder) { viewModelScope.launch { dao.insertRem(r) } }
-    fun toggleReminder(r: Reminder) { viewModelScope.launch { dao.updateRem(r.copy(done = !r.done)) } }
-    fun deleteReminder(r: Reminder) { viewModelScope.launch { dao.deleteRem(r) } }
+    fun addReminder(r: Reminder) { safe { dao.insertRem(r) } }
+    fun toggleReminder(r: Reminder) { safe { dao.updateRem(r.copy(done = !r.done)) } }
+    fun deleteReminder(r: Reminder) { safe { dao.deleteRem(r) } }
 
     suspend fun exportJson(): String {
         val o = JSONObject()
@@ -87,6 +97,10 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
         val rs = (0 until ra.length()).map { i -> ra.getJSONObject(i).let { Reminder(it.getLong("id"), it.getString("title"), it.getLong("amount"), it.getLong("dueDay"), it.optBoolean("done", false)) } }
         BackupRules.validate(o.optInt("version", 1), cs, ts, rs)?.let { throw IllegalArgumentException(it) }
+        // Tiklashdan oldin joriy ma'lumotlarning zaxira nusxasi ilova xotirasida saqlanadi. Yozilmasa, tiklash to'xtaydi.
+        val dir = getApplication<Application>().filesDir
+        File(dir, "pre-restore-${System.currentTimeMillis()}.json").writeText(exportJson(), Charsets.UTF_8)
+        dir.listFiles { f -> f.name.startsWith("pre-restore-") }?.sortedByDescending { it.name }?.drop(3)?.forEach { it.delete() }
         dao.restore(cs, ts, rs)
         setBudget(o.optLong("budget", 0))
         prefs.edit().putBoolean("seeded", true).apply()

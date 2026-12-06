@@ -66,6 +66,10 @@ class CalcTest {
         assertEquals(12, monthSeries(emptyList(), 12).size)
     }
 
+    @Test fun shortMonthLabelsAreUnique() {
+        assertEquals(12, UZ_MONTHS_SHORT.toSet().size)
+    }
+
     @Test fun csvCellEscapesAndBlocksFormulas() {
         assertEquals("\"normal\"", csvCell("normal"))
         assertEquals("\"\"", csvCell(""))

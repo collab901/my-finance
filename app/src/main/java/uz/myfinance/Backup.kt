@@ -1,6 +1,25 @@
 package uz.myfinance
 
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.time.LocalDate
+
+const val MAX_IMPORT_BYTES = 20 * 1024 * 1024
+
+/** Faylni cheklangan hajmda o'qiydi; katta fayl rad etiladi. */
+fun InputStream.readLimited(max: Int): ByteArray {
+    val out = ByteArrayOutputStream()
+    val buf = ByteArray(8192)
+    var total = 0
+    while (true) {
+        val n = read(buf)
+        if (n < 0) break
+        total += n
+        if (total > max) throw IllegalArgumentException("Fayl juda katta")
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
+}
 
 /** Zaxira faylini bazaga tegmasdan oldin tekshiradigan qoidalar. Xato bo'lsa matn qaytaradi, to'g'ri bo'lsa null. */
 object BackupRules {

@@ -55,14 +55,14 @@ fun Dashboard(vm: AppVm, go: (String) -> Unit) {
             item {
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Brush.linearGradient(listOf(c.primary, c.primary.copy(alpha = 0.72f)))).padding(20.dp)) {
                     Column {
-                        Text("Umumiy balans", color = c.onPrimary.copy(alpha = 0.85f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Text("Jami sof natija", color = c.onPrimary.copy(alpha = 0.85f), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             CountUp(all.net, c.onPrimary, 32); Text("UZS", color = c.onPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 5.dp))
                         }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            MiniStat("Daromad · " + UZ_MONTHS[now.monthValue - 1].take(3), cur.inc, Modifier.weight(1f))
-                            MiniStat("Xarajat · " + UZ_MONTHS[now.monthValue - 1].take(3), cur.exp, Modifier.weight(1f))
+                            MiniStat("Daromad · " + UZ_MONTHS_SHORT[now.monthValue - 1], cur.inc, Modifier.weight(1f))
+                            MiniStat("Xarajat · " + UZ_MONTHS_SHORT[now.monthValue - 1], cur.exp, Modifier.weight(1f))
                         }
                     }
                 }
@@ -93,7 +93,8 @@ fun Dashboard(vm: AppVm, go: (String) -> Unit) {
                     }
                 }
             }
-            val soon = rems.filter { !it.done && it.dueDay <= LocalDate.now().toEpochDay() + 7 }
+            val today0 = LocalDate.now().toEpochDay()
+            val soon = rems.filter { !it.done && it.dueDay >= today0 && it.dueDay <= today0 + 7 }
             if (soon.isNotEmpty()) item {
                 AppCard(onClick = { go("rem") }) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
