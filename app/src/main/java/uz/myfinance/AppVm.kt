@@ -76,7 +76,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val c = JSONArray(); dao.allCats().forEach { c.put(JSONObject().put("id", it.id).put("name", it.name).put("type", it.type).put("limit", it.limitAmount)) }
         val t = JSONArray(); dao.allTxns().forEach {
             t.put(JSONObject().put("id", it.id).put("type", it.type).put("amount", it.amount).put("categoryId", it.categoryId)
-                .put("title", it.title).put("note", it.note).put("dateDay", it.dateDay).put("createdAt", it.createdAt))
+                .put("title", it.title).put("note", it.note).put("dateDay", it.dateDay).put("createdAt", it.createdAt).put("currency", it.currency))
         }
         val r = JSONArray(); dao.allRems().forEach {
             r.put(JSONObject().put("id", it.id).put("title", it.title).put("amount", it.amount).put("dueDay", it.dueDay).put("done", it.done))
@@ -92,7 +92,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val ts = (0 until ta.length()).map { i ->
             ta.getJSONObject(i).let {
                 Txn(it.getLong("id"), it.getInt("type"), it.getLong("amount"), it.getLong("categoryId"),
-                    it.optString("title", ""), it.optString("note", ""), it.getLong("dateDay"), it.optLong("createdAt", 0))
+                    it.optString("title", ""), it.optString("note", ""), it.getLong("dateDay"), it.optLong("createdAt", 0), it.optString("currency", "UZS"))
             }
         }
         val rs = (0 until ra.length()).map { i -> ra.getJSONObject(i).let { Reminder(it.getLong("id"), it.getString("title"), it.getLong("amount"), it.getLong("dueDay"), it.optBoolean("done", false)) } }

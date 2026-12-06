@@ -24,6 +24,7 @@ fun InputStream.readLimited(max: Int): ByteArray {
 /** Zaxira faylini bazaga tegmasdan oldin tekshiradigan qoidalar. Xato bo'lsa matn qaytaradi, to'g'ri bo'lsa null. */
 object BackupRules {
     const val SUPPORTED_VERSION = 1
+    val SUPPORTED_CURRENCIES = setOf("UZS", "USD", "EUR", "RUB")
     const val MAX_AMOUNT = 999_999_999_999_999L
     private const val MIN_DAY = -25567L
     private val MAX_DAY = LocalDate.of(2200, 1, 1).toEpochDay()
@@ -41,6 +42,7 @@ object BackupRules {
         for (t in txns) {
             if (t.type !in 0..1) return "Operatsiya turi noto'g'ri"
             if (t.amount <= 0 || t.amount > MAX_AMOUNT) return "Operatsiya summasi noto'g'ri"
+            if (t.currency !in SUPPORTED_CURRENCIES) return "Operatsiya valyutasi noto'g'ri"
             val cat = catById[t.categoryId] ?: return "Operatsiya mavjud bo'lmagan kategoriyaga bog'langan"
             if (cat.type != t.type) return "Operatsiya turi kategoriya turiga mos emas"
             if (t.dateDay < MIN_DAY || t.dateDay > MAX_DAY) return "Operatsiya sanasi noto'g'ri"

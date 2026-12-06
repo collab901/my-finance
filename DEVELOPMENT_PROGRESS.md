@@ -19,8 +19,11 @@ Muhit: Android SDK va Maven yo'q, shuning uchun gradle build/test ishga tushiril
 - .gitignore: keystore/secrets naqshlari qo'shildi.
 - CalcTest.kt: qisqa oy nomlari noyob ekanini tekshiruvchi test qo'shildi.
 
-## Hali bajarilmagan (keyingi bosqichlar)
-- Step B: DB v2 (valyuta, minor units, FK, unique indekslar) + v1 sxemasini commit qilish + migratsiya testi.
+## DB v2 (qisman, kompilyatsiya tekshirilmagan)
+- txns.currency TEXT NOT NULL DEFAULT 'UZS' qo'shildi (MIGRATION_1_2: ALTER TABLE, ma'lumot o'chmaydi).
+- Zaxira: currency maydoni eksport qilinadi; eski zaxiralarda yo'q bo'lsa UZS deb olinadi. Valyuta kodi tekshiriladi.
+- Hali yo'q: FK, noyob indekslar (jadvalni qayta qurish + dublikat tozalash kerak), v1 sxemasi (schemas/1.json) commit qilinmagan,
+  migratsiya testi (androidTest, MigrationTestHelper) yozilmagan. Valyuta tanlash UI'si yo'q.
 - Phase 1: repository/domain qatlami, ViewModel StateFlow, agregatlarni testlanadigan funksiyalarga ko'chirish.
 - Phase 2–3: undo, dublikat, split, refund; hisoblar va o'tkazmalar.
 - Phase 4–6: byudjetlar (haftalik/rollover), qarzlar, jamg'armalar, takrorlanuvchi operatsiyalar, WorkManager eslatmalar.
