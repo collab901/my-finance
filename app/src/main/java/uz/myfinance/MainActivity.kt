@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -69,16 +70,22 @@ fun Root(vm: AppVm) {
 @Composable
 fun Splash() {
     val c = MaterialTheme.colorScheme
-    val s = remember { Animatable(0.6f) }
-    LaunchedEffect(Unit) { s.animateTo(1f, spring(dampingRatio = 0.45f)) }
+    val logo = remember { Animatable(0.6f) }
+    val title = remember { Animatable(0f) }
+    val subtitle = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { logo.animateTo(1f, spring(dampingRatio = 0.45f)) }
+    LaunchedEffect(Unit) {
+        title.animateTo(1f, tween(450, delayMillis = 250))
+        subtitle.animateTo(1f, tween(400))
+    }
     Box(Modifier.fillMaxSize().background(c.primary), Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(96.dp).scale(s.value).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.18f)), Alignment.Center) {
+            Box(Modifier.size(96.dp).scale(logo.value).clip(RoundedCornerShape(30.dp)).background(Color.White.copy(alpha = 0.18f)), Alignment.Center) {
                 Icon(Icons.Rounded.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(52.dp))
             }
             Spacer(Modifier.height(16.dp))
-            Text("MyFinance", color = c.onPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Shaxsiy moliya hisobi", color = c.onPrimary.copy(alpha = 0.8f))
+            Text("MyFinance", color = c.onPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.alpha(title.value))
+            Text("Shaxsiy moliya hisobi", color = c.onPrimary.copy(alpha = 0.8f), modifier = Modifier.alpha(subtitle.value))
         }
     }
 }
